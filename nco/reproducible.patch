@@ -1,0 +1,94 @@
+From 458dcb9dd1d34c6f9cde642286bf98863041eb58 Mon Sep 17 00:00:00 2001
+From: Zackary Loevseth <307867630+ZackaryLoevseth@users.noreply.github.com>
+Date: Wed, 28 Oct 2026 22:15:00 +0000
+Subject: [PATCH 1/2] configure: do not record build user and host when
+ SOURCE_DATE_EPOCH is set
+
+configure.ac stores $USER (else $LOGNAME) and $HOSTNAME (else $HOST)
+of the build machine in config.h. libnco compiles them into the
+version banner ("built by USER on HOSTNAME", e.g. ncks --version) and
+into the created_by attribute written by nco_grd_mk(), nco_map_mk(),
+nco_grd_nfr() and nco_trr_read(). Two builds of the same source by
+different users, or on different hosts, therefore produce different
+binaries, which breaks reproducible builds.
+
+When SOURCE_DATE_EPOCH is set and non-empty, as dpkg-buildpackage does
+for every Debian package build, record "nobody" and "nowhere" (the
+existing fallbacks) instead. Builds without SOURCE_DATE_EPOCH are
+unchanged.
+
+The checked-in configure is not regenerated in this commit.
+---
+ configure.ac | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/configure.ac b/configure.ac
+index 461cf0ce3..4f9688db5 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -90,7 +90,11 @@ AC_DEFINE(NCO_BUILDENGINE,Autoconf,System used to build/install NCO)
+ AC_PROG_EGREP
+ 
+ # Get hostname and user
+-if test "${USER}"; then
++# Reproducible builds: with SOURCE_DATE_EPOCH set, record "nobody" and
++# "nowhere" instead of the build user and host
++if test -n "${SOURCE_DATE_EPOCH}"; then
++    nco_user="nobody";
++elif test "${USER}"; then
+     nco_user=${USER};
+ elif test "${LOGNAME}"; then
+     nco_user="${LOGNAME}";
+@@ -98,7 +102,9 @@ else
+     nco_user="nobody";
+ fi
+ AC_DEFINE_UNQUOTED(USER,${nco_user},User)
+-if test "${HOSTNAME}"; then
++if test -n "${SOURCE_DATE_EPOCH}"; then
++    nco_hostname="nowhere";
++elif test "${HOSTNAME}"; then
+     nco_hostname="${HOSTNAME}"
+ # following line $HOST will not be set (from AC_CANONICAL_HOST - will set $host
+ elif test "${HOST}"; then
+
+From 5b128764a5eb90683d5a28fe2fa18a80b97ee6fd Mon Sep 17 00:00:00 2001
+From: Zackary Loevseth <307867630+ZackaryLoevseth@users.noreply.github.com>
+Date: Wed, 28 Oct 2026 23:00:00 +0000
+Subject: [PATCH 2/2] configure: regenerate for the SOURCE_DATE_EPOCH check
+
+Regenerated with GNU Autoconf 2.73, the version that generated the
+checked-in file. Only the lines that correspond to the previous
+configure.ac change differ.
+---
+ configure | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/configure b/configure
+index 039f96ce0..872fa8f9e 100755
+--- a/configure
++++ b/configure
+@@ -3643,7 +3643,11 @@ printf '%s\n' "$ac_cv_path_EGREP" >&6; }
+ 
+ 
+ # Get hostname and user
+-if test "${USER}"; then
++# Reproducible builds: with SOURCE_DATE_EPOCH set, record "nobody" and
++# "nowhere" instead of the build user and host
++if test -n "${SOURCE_DATE_EPOCH}"; then
++    nco_user="nobody";
++elif test "${USER}"; then
+     nco_user=${USER};
+ elif test "${LOGNAME}"; then
+     nco_user="${LOGNAME}";
+@@ -3655,7 +3659,9 @@ cat >>confdefs.h <<_ACEOF
+ #define USER ${nco_user}
+ _ACEOF
+ 
+-if test "${HOSTNAME}"; then
++if test -n "${SOURCE_DATE_EPOCH}"; then
++    nco_hostname="nowhere";
++elif test "${HOSTNAME}"; then
+     nco_hostname="${HOSTNAME}"
+ # following line $HOST will not be set (from AC_CANONICAL_HOST - will set $host
+ elif test "${HOST}"; then
+

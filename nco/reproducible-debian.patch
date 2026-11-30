@@ -1,0 +1,38 @@
+Description: configure: do not record build user and host when SOURCE_DATE_EPOCH is set
+ configure.ac records $USER (else $LOGNAME) and $HOSTNAME (else $HOST) of
+ the build machine in config.h, and libnco embeds them in the version
+ banner and in the created_by attribute. When SOURCE_DATE_EPOCH is set and
+ non-empty, as in every Debian package build, record "nobody" and "nowhere"
+ instead, so the library does not depend on who built it or where. Builds
+ without SOURCE_DATE_EPOCH are unchanged.
+Author: Zackary Loevseth <zloevseth@gmail.com>
+Forwarded: https://github.com/nco/nco/pull/324
+Last-Update: 2026-10-28
+---
+--- a/configure.ac
++++ b/configure.ac
+@@ -90,7 +90,11 @@
+ AC_PROG_EGREP
+ 
+ # Get hostname and user
+-if test "${USER}"; then
++# Reproducible builds: with SOURCE_DATE_EPOCH set, record "nobody" and
++# "nowhere" instead of the build user and host
++if test -n "${SOURCE_DATE_EPOCH}"; then
++    nco_user="nobody";
++elif test "${USER}"; then
+     nco_user=${USER};
+ elif test "${LOGNAME}"; then
+     nco_user="${LOGNAME}";
+@@ -98,7 +102,9 @@
+     nco_user="nobody";
+ fi
+ AC_DEFINE_UNQUOTED(USER,${nco_user},User)
+-if test "${HOSTNAME}"; then
++if test -n "${SOURCE_DATE_EPOCH}"; then
++    nco_hostname="nowhere";
++elif test "${HOSTNAME}"; then
+     nco_hostname="${HOSTNAME}"
+ # following line $HOST will not be set (from AC_CANONICAL_HOST - will set $host
+ elif test "${HOST}"; then
+
